@@ -25,8 +25,8 @@ if "%choice%"=="1" (
     docker-compose up --build -d
     echo.
     echo Services started! Access points:
-    echo   Frontend: http://localhost:3003
-    echo   Backend API: http://localhost:3002/api
+    echo   Frontend: http://localhost:3004
+    echo   Backend API: http://localhost:3003/api
     echo   Database: localhost:5432
 ) else if "%choice%"=="2" (
     echo.

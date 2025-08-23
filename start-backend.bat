@@ -2,7 +2,7 @@
 chcp 65001 > nul
 echo =============================================
 echo   OrderHub Backend Server Starting...
-echo   Port: 3002
+echo   Port: 3003
 echo =============================================
 echo.
 
@@ -15,7 +15,7 @@ if not exist ".env" (
 )
 
 echo Starting backend server...
-echo Visit http://localhost:3002/api in your browser
+echo Visit http://localhost:3003/api in your browser
 echo.
 echo Press Ctrl+C to stop server
 echo.

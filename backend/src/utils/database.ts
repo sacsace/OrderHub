@@ -97,7 +97,11 @@ export const generateOrderNumber = async (): Promise<string> => {
   const pool = getPool();
   
   // 오늘 날짜로 시작하는 주문 수 조회
-  const today = new Date().toISOString().split('T')[0].replace(/-/g, '');
+  const dateString = new Date().toISOString().split('T')[0];
+  if (!dateString) {
+    throw new Error('날짜 생성에 실패했습니다.');
+  }
+  const today = dateString.replace(/-/g, '');
   const countResult = await pool.query(
     `SELECT COUNT(*) as count 
      FROM orders 

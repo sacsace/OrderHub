@@ -182,12 +182,15 @@ const LoginPage: React.FC = () => {
       </div>
 
       {/* 하단 링크 */}
-      <div className="text-center">
+      <div className="text-center space-y-2">
         <p className="text-sm text-gray-600">
-          계정이 필요하신가요?{' '}
-          <a href="/contact" className="font-medium text-primary-600 hover:text-primary-500">
-            관리자에게 문의하세요
+          계정이 없으신가요?{' '}
+          <a href="/register" className="font-medium text-primary-600 hover:text-primary-500">
+            회원가입하기
           </a>
+        </p>
+        <p className="text-xs text-gray-500">
+          회원가입 후 관리자 승인이 필요합니다.
         </p>
       </div>
     </div>

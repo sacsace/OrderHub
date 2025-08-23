@@ -9,6 +9,7 @@ import {
 } from '../controllers/userController';
 import { authenticateToken, authorize } from '../middleware/authMiddleware';
 import { validate, validateQuery } from '../middleware/validation';
+import { USER_ROLES } from '../constants/roles';
 import Joi from 'joi';
 
 const router = Router();
@@ -99,7 +100,7 @@ const resetPasswordSchema = Joi.object({
  */
 router.get('/', 
   authenticateToken,
-  authorize(['admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER),
   validateQuery(userFiltersSchema),
   getUsers
 );
@@ -111,7 +112,7 @@ router.get('/',
  */
 router.get('/:id', 
   authenticateToken,
-  authorize(['admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER),
   getUser
 );
 
@@ -122,7 +123,7 @@ router.get('/:id',
  */
 router.post('/', 
   authenticateToken,
-  authorize(['admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER),
   validate(createUserSchema),
   createUser
 );
@@ -134,7 +135,7 @@ router.post('/',
  */
 router.put('/:id', 
   authenticateToken,
-  authorize(['admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER),
   validate(updateUserSchema),
   updateUser
 );
@@ -146,7 +147,7 @@ router.put('/:id',
  */
 router.put('/:id/reset-password', 
   authenticateToken,
-  authorize(['admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER),
   validate(resetPasswordSchema),
   resetUserPassword
 );
@@ -158,7 +159,7 @@ router.put('/:id/reset-password',
  */
 router.delete('/:id', 
   authenticateToken,
-  authorize(['admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER),
   deleteUser
 );
 

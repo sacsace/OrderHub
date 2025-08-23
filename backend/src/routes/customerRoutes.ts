@@ -9,6 +9,7 @@ import {
 } from '../controllers/customerController';
 import { authenticateToken, authorize } from '../middleware/authMiddleware';
 import { validate, validateQuery } from '../middleware/validation';
+import { USER_ROLES } from '../constants/roles';
 import Joi from 'joi';
 
 const router = Router();
@@ -103,7 +104,7 @@ const updateCustomerSchema = Joi.object({
  */
 router.get('/', 
   authenticateToken,
-  authorize(['staff', 'admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER, USER_ROLES.STAFF),
   validateQuery(customerFiltersSchema),
   getCustomers
 );
@@ -115,7 +116,7 @@ router.get('/',
  */
 router.get('/:id', 
   authenticateToken,
-  authorize(['staff', 'admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER, USER_ROLES.STAFF),
   getCustomer
 );
 
@@ -126,7 +127,7 @@ router.get('/:id',
  */
 router.get('/:id/stats', 
   authenticateToken,
-  authorize(['staff', 'admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER, USER_ROLES.STAFF),
   getCustomerStats
 );
 
@@ -137,7 +138,7 @@ router.get('/:id/stats',
  */
 router.post('/', 
   authenticateToken,
-  authorize(['admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER),
   validate(createCustomerSchema),
   createCustomer
 );
@@ -149,7 +150,7 @@ router.post('/',
  */
 router.put('/:id', 
   authenticateToken,
-  authorize(['admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER),
   validate(updateCustomerSchema),
   updateCustomer
 );
@@ -161,7 +162,7 @@ router.put('/:id',
  */
 router.delete('/:id', 
   authenticateToken,
-  authorize(['admin']),
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER),
   deleteCustomer
 );
 

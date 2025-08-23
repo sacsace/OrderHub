@@ -12,6 +12,7 @@ export const getOrders = asyncHandler(
       throw new AppError('인증이 필요합니다.', 401);
     }
 
+    const user = req.user; // 타입 가드를 위한 지역 변수
     const pool = getPool();
     const {
       page = 1,
@@ -35,10 +36,10 @@ export const getOrders = asyncHandler(
     let paramIndex = 1;
 
     // 권한에 따른 필터링
-    if (req.user.role === 'customer') {
+    if (user.role === 'customer') {
       // 고객은 자신의 주문만 조회
       conditions.push(`c.id = $${paramIndex}`);
-      values.push(req.user.customerId);
+      values.push(user.customerId);
       paramIndex++;
     } else if (customerId && typeof customerId === 'string') {
       // 직원/관리자는 특정 고객사 주문 필터링 가능
@@ -145,6 +146,7 @@ export const getOrder = asyncHandler(
       throw new AppError('인증이 필요합니다.', 401);
     }
 
+    const user = req.user; // 타입 가드를 위한 지역 변수
     const pool = getPool();
 
     // 기본 주문 정보 조회
@@ -164,9 +166,9 @@ export const getOrder = asyncHandler(
     const queryParams = [id];
 
     // 고객은 자신의 주문만 조회 가능
-    if (req.user.role === 'customer') {
+    if (user.role === 'customer') {
       orderQuery += ' AND c.id = $2';
-      queryParams.push(req.user.customerId!);
+      queryParams.push(user.customerId!);
     }
 
     const orderResult = await pool.query(orderQuery, queryParams);
@@ -260,10 +262,11 @@ export const createOrder = asyncHandler(
       throw new AppError('고객만 주문을 생성할 수 있습니다.', 403);
     }
 
+    const user = req.user; // 타입 가드를 위한 지역 변수
     const pool = getPool();
 
     // 장바구니 조회
-    const cart = await getUserCart(req.user.id);
+    const cart = await getUserCart(user.id);
     
     if (!cart || cart.items.length === 0) {
       throw new AppError('장바구니가 비어있습니다.', 400);
@@ -297,14 +300,14 @@ export const createOrder = asyncHandler(
 
       const orderResult = await client.query(orderQuery, [
         orderNumber,
-        req.user.customerId,
+        user.customerId,
         'pending',
         cart.totalAmount,
         shippingAddress,
         requestedDeliveryDate || null,
         paymentMethod,
         notes || null,
-        req.user.id
+        user.id
       ]);
 
       const orderId = orderResult.rows[0].id;
@@ -325,7 +328,7 @@ export const createOrder = asyncHandler(
             'order',
             `주문 ${orderNumber}`,
             orderId,
-            req.user.id
+            user.id
           );
         }
       }
@@ -334,7 +337,7 @@ export const createOrder = asyncHandler(
       await client.query(
         `INSERT INTO order_status_history (order_id, status, notes, created_by)
          VALUES ($1, $2, $3, $4)`,
-        [orderId, 'pending', '주문이 생성되었습니다.', req.user.id]
+        [orderId, 'pending', '주문이 생성되었습니다.', user.id]
       );
 
       // 장바구니 비우기
@@ -391,6 +394,7 @@ export const updateOrderStatus = asyncHandler(
       throw new AppError('인증이 필요합니다.', 401);
     }
 
+    const user = req.user; // 타입 가드를 위한 지역 변수
     const pool = getPool();
 
     // 주문 존재 확인
@@ -441,7 +445,7 @@ export const updateOrderStatus = asyncHandler(
       await client.query(
         `INSERT INTO order_status_history (order_id, status, notes, created_by)
          VALUES ($1, $2, $3, $4)`,
-        [id, status, notes || null, req.user.id]
+        [id, status, notes || null, user.id]
       );
 
       // 주문 취소 시 재고 복구 (상세 재고 관리인 경우만)
@@ -462,7 +466,7 @@ export const updateOrderStatus = asyncHandler(
               'add',
               `주문 취소 - ${currentOrder.order_number}`,
               id,
-              req.user.id
+              user.id
             );
           }
         }
@@ -512,6 +516,7 @@ export const getOrderStats = asyncHandler(
       throw new AppError('인증이 필요합니다.', 401);
     }
 
+    const user = req.user; // 타입 가드를 위한 지역 변수
     const pool = getPool();
 
     // 오늘 날짜

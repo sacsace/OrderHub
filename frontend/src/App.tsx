@@ -10,6 +10,7 @@ import AuthLayout from './components/Layout/AuthLayout';
 // Pages
 import HomePage from './pages/Home/HomePage';
 import LoginPage from './pages/Auth/LoginPage';
+import RegisterPage from './pages/Auth/RegisterPage';
 import CatalogPage from './pages/Catalog/CatalogPage';
 import ProductDetailPage from './pages/Product/ProductDetailPage';
 import CartPage from './pages/Cart/CartPage';
@@ -23,6 +24,7 @@ import AdminDashboard from './pages/Admin/AdminDashboard';
 import ProductManagement from './pages/Admin/ProductManagement';
 import OrderManagement from './pages/Admin/OrderManagement';
 import CustomerManagement from './pages/Admin/CustomerManagement';
+import UserApprovalPage from './pages/Admin/UserApprovalPage';
 
 // Protected Route Component
 import ProtectedRoute from './components/Auth/ProtectedRoute';
@@ -39,6 +41,15 @@ function App() {
           element={
             <AuthLayout>
               <LoginPage />
+            </AuthLayout>
+          } 
+        />
+        
+        <Route 
+          path="/register" 
+          element={
+            <AuthLayout>
+              <RegisterPage />
             </AuthLayout>
           } 
         />
@@ -162,6 +173,17 @@ function App() {
             <ProtectedRoute roles={['admin']}>
               <AdminLayout>
                 <CustomerManagement />
+              </AdminLayout>
+            </ProtectedRoute>
+          } 
+        />
+        
+        <Route 
+          path="/admin/user-approval" 
+          element={
+            <ProtectedRoute roles={['admin']}>
+              <AdminLayout>
+                <UserApprovalPage />
               </AdminLayout>
             </ProtectedRoute>
           } 

@@ -2,8 +2,8 @@
 chcp 65001 > nul
 echo =============================================
 echo   OrderHub System Starting...
-echo   Backend: http://localhost:3002
-echo   Frontend: http://localhost:3003
+echo   Backend: http://localhost:3003
+echo   Frontend: http://localhost:3004
 echo =============================================
 echo.
 
@@ -32,8 +32,8 @@ echo.
 echo =============================================
 echo   OrderHub System Started Successfully!
 echo.
-echo   Frontend: http://localhost:3003
-echo   Backend API: http://localhost:3002/api
+echo   Frontend: http://localhost:3004
+echo   Backend API: http://localhost:3003/api
 echo.
 echo   Press Ctrl+C in each terminal to stop servers
 echo =============================================

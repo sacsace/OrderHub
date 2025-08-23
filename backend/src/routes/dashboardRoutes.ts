@@ -5,6 +5,7 @@ import {
   getMonthlyStats
 } from '../controllers/dashboardController';
 import { authenticateToken, authorize } from '../middleware/authMiddleware';
+import { USER_ROLES } from '../constants/roles';
 import { validateQuery } from '../middleware/validation';
 import Joi from 'joi';
 
@@ -22,7 +23,7 @@ const monthlyStatsSchema = Joi.object({
  */
 router.get('/stats', 
   authenticateToken, 
-  authorize(['staff', 'admin']), 
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER, USER_ROLES.STAFF), 
   getDashboardStats
 );
 
@@ -33,7 +34,7 @@ router.get('/stats',
  */
 router.get('/notifications', 
   authenticateToken, 
-  authorize(['staff', 'admin']), 
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER, USER_ROLES.STAFF), 
   getDashboardNotifications
 );
 
@@ -45,7 +46,7 @@ router.get('/notifications',
  */
 router.get('/monthly', 
   authenticateToken, 
-  authorize(['staff', 'admin']), 
+  authorize(USER_ROLES.ROOT, USER_ROLES.SUPPLIER, USER_ROLES.STAFF), 
   validateQuery(monthlyStatsSchema),
   getMonthlyStats
 );

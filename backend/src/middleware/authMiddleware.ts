@@ -9,8 +9,10 @@ export interface AuthRequest extends Request {
     username: string;
     email: string;
     name: string;
-    role: 'customer' | 'staff' | 'admin';
+    role: 'root' | 'supplier' | 'staff' | 'customer' | 'buyer';
+    supplierId?: string;
     customerId?: string;
+    permissions?: string[];
   };
 }
 
@@ -38,10 +40,11 @@ export const authenticateToken = async (
     const pool = getPool();
     const userQuery = `
       SELECT 
-        u.id, u.username, u.email, u.name, u.role, u.customer_id,
-        u.is_active, u.last_login_at
+        u.id, u.username, u.email, u.name, u.role, 
+        u.supplier_id, u.customer_id, u.is_active, u.last_login_at,
+        u.approval_status
       FROM users u
-      WHERE u.id = $1 AND u.is_active = true
+      WHERE u.id = $1 AND u.is_active = true AND u.approval_status = 'approved'
     `;
 
     const userResult = await pool.query(userQuery, [decoded.userId]);
@@ -52,6 +55,10 @@ export const authenticateToken = async (
 
     const user = userResult.rows[0];
 
+    // 사용자 권한 정보 조회
+    const { getUserPermissions } = await import('../utils/permissions');
+    const permissions = await getUserPermissions(user.id);
+
     // req.user에 사용자 정보 추가
     req.user = {
       id: user.id,
@@ -59,7 +66,9 @@ export const authenticateToken = async (
       email: user.email,
       name: user.name,
       role: user.role,
+      supplierId: user.supplier_id,
       customerId: user.customer_id,
+      permissions,
     };
 
     next();
@@ -91,32 +100,76 @@ export const authorize = (...roles: string[]) => {
   };
 };
 
-// 고객사 데이터 접근 제어 (고객은 자신의 회사 데이터만 접근)
-export const authorizeCustomerData = (
+// 고객사 데이터 접근 제어 
+export const authorizeCustomerData = async (
   req: AuthRequest,
   res: Response,
   next: NextFunction
-): void => {
-  if (!req.user) {
-    next(new AppError('인증이 필요합니다.', 401));
-    return;
-  }
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      throw new AppError('인증이 필요합니다.', 401);
+    }
 
-  // 관리자와 직원은 모든 데이터 접근 가능
-  if (req.user.role === 'admin' || req.user.role === 'staff') {
-    next();
-    return;
-  }
-
-  // 고객은 자신의 회사 데이터만 접근 가능
-  if (req.user.role === 'customer') {
-    const customerId = req.params.customerId || req.query.customerId || req.body.customerId;
-    
-    if (customerId && customerId !== req.user.customerId) {
-      next(new AppError('다른 회사의 데이터에 접근할 수 없습니다.', 403));
+    // Root는 모든 데이터 접근 가능
+    if (req.user.role === 'root') {
+      next();
       return;
     }
-  }
 
-  next();
+    const customerId = req.params.customerId || req.query.customerId || req.body.customerId;
+    
+    if (!customerId) {
+      next();
+      return;
+    }
+
+    const { canAccessCustomerData } = await import('../utils/permissions');
+    const hasAccess = await canAccessCustomerData(req.user.id, customerId);
+    
+    if (!hasAccess) {
+      throw new AppError('이 고객사 데이터에 접근할 권한이 없습니다.', 403);
+    }
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
+// 유통업체 데이터 접근 제어
+export const authorizeSupplierData = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      throw new AppError('인증이 필요합니다.', 401);
+    }
+
+    // Root는 모든 데이터 접근 가능
+    if (req.user.role === 'root') {
+      next();
+      return;
+    }
+
+    const supplierId = req.params.supplierId || req.query.supplierId || req.body.supplierId;
+    
+    if (!supplierId) {
+      next();
+      return;
+    }
+
+    const { canAccessSupplierData } = await import('../utils/permissions');
+    const hasAccess = await canAccessSupplierData(req.user.id, supplierId);
+    
+    if (!hasAccess) {
+      throw new AppError('이 유통업체 데이터에 접근할 권한이 없습니다.', 403);
+    }
+
+    next();
+  } catch (error) {
+    next(error);
+  }
 };

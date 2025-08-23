@@ -193,7 +193,22 @@ export const getDashboardNotifications = asyncHandler(
     const pool = getPool();
 
     // 최근 활동 및 알림 조회
-    const notifications = [];
+    interface DashboardNotification {
+      type: string;
+      title: string;
+      message: string;
+      createdAt: Date;
+      priority: number;
+      amount?: number;
+      productId?: string;
+      orderId?: string;
+      customerName?: string;
+      productName?: string;
+      stockQuantity?: number;
+      companyName?: string;
+    }
+    
+    const notifications: DashboardNotification[] = [];
 
     // 1. 새로운 주문 (최근 24시간)
     const newOrdersResult = await pool.query(`
@@ -216,6 +231,7 @@ export const getDashboardNotifications = asyncHandler(
         amount: parseFloat(row.total_amount),
         createdAt: row.created_at,
         orderId: row.id,
+        priority: 1,
       });
     });
 
@@ -237,7 +253,8 @@ export const getDashboardNotifications = asyncHandler(
         message: `${row.name}의 재고가 부족합니다. (현재: ${row.stock_quantity}개)`,
         productId: row.id,
         stockQuantity: row.stock_quantity,
-        minStockLevel: row.min_stock_level,
+        createdAt: new Date(),
+        priority: 2,
       });
     });
 
@@ -262,6 +279,7 @@ export const getDashboardNotifications = asyncHandler(
         orderId: row.id,
         companyName: row.company_name,
         createdAt: row.created_at,
+        priority: 3,
       });
     });
 

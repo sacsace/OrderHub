@@ -3,10 +3,11 @@ import { getPool } from '../database/connection';
 import { AppError, asyncHandler } from '../middleware/errorHandler';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { sendSuccess, sendPaginatedSuccess, sendCreated, sendUpdated, sendDeleted, calculatePagination } from '../utils/response';
+import { filterResourcesByPermission } from '../utils/permissions';
 
 // 상품 목록 조회 (페이지네이션, 검색, 필터링 지원)
 export const getProducts = asyncHandler(
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: AuthRequest, res: Response, next: NextFunction) => {
     const pool = getPool();
     
     // 쿼리 파라미터 추출
@@ -74,34 +75,58 @@ export const getProducts = asyncHandler(
     const finalSortBy = validSortBy.includes(sortBy as string) ? String(sortBy) : 'name';
     const finalSortOrder = validSortOrder.includes(sortOrder as string) ? String(sortOrder) : 'asc';
 
-    // 총 개수 조회
-    const countQuery = `
+    // 사용자 권한에 따른 제품 필터링 적용
+    if (!req.user) {
+      throw new AppError('인증이 필요합니다.', 401);
+    }
+
+    // 기본 쿼리에 업체별 필터링 적용
+    const baseCountQuery = `
       SELECT COUNT(*) as total
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
       WHERE ${conditions.join(' AND ')}
     `;
 
-    const countResult = await pool.query(countQuery, values);
-    const total = parseInt(countResult.rows[0].total);
-
-    // 상품 목록 조회
-    const productsQuery = `
+    const baseProductsQuery = `
       SELECT 
         p.id, p.name, p.description, p.unit, p.specification, p.price,
-        p.supplier, p.image_url, p.inventory_type, p.stock_quantity, p.is_in_stock,
+        p.supplier_id, p.image_url, p.inventory_type, p.stock_quantity, p.is_in_stock,
         p.min_order_quantity, p.created_at, p.updated_at,
-        c.id as category_id, c.name as category_name
+        c.id as category_id, c.name as category_name,
+        s.company_name as supplier_name
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
+      LEFT JOIN suppliers s ON p.supplier_id = s.id
       WHERE ${conditions.join(' AND ')}
       ORDER BY p.${finalSortBy} ${finalSortOrder.toUpperCase()}
-      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `;
 
-    values.push(validLimit, offset);
+    // 권한별 필터링 적용
+    const { query: filteredCountQuery, params: countParams } = await filterResourcesByPermission(
+      req.user.id,
+      'products',
+      baseCountQuery,
+      values
+    );
 
-    const productsResult = await pool.query(productsQuery, values);
+    const { query: filteredProductsQuery, params: productsParams } = await filterResourcesByPermission(
+      req.user.id,
+      'products',
+      baseProductsQuery,
+      values
+    );
+
+    // 총 개수 조회
+    const countResult = await pool.query(filteredCountQuery, countParams);
+    const total = parseInt(countResult.rows[0].total);
+
+    // 페이지네이션 파라미터 추가
+    const finalProductsQuery = `${filteredProductsQuery} LIMIT $${productsParams.length + 1} OFFSET $${productsParams.length + 2}`;
+    const finalProductsParams = [...productsParams, validLimit, offset];
+
+    // 상품 목록 조회
+    const productsResult = await pool.query(finalProductsQuery, finalProductsParams);
 
     // 응답 데이터 포맷팅
     const products = productsResult.rows.map(row => ({
@@ -111,7 +136,8 @@ export const getProducts = asyncHandler(
       unit: row.unit,
       specification: row.specification,
       price: parseFloat(row.price),
-      supplier: row.supplier,
+      supplierId: row.supplier_id,
+      supplier: row.supplier_name,
       imageUrl: row.image_url,
       inventoryType: row.inventory_type,
       stockQuantity: row.stock_quantity,
@@ -138,22 +164,36 @@ export const getProducts = asyncHandler(
 
 // 상품 상세 조회
 export const getProduct = asyncHandler(
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: AuthRequest, res: Response, next: NextFunction) => {
     const { id } = req.params;
     const pool = getPool();
 
-    const productQuery = `
+    if (!req.user) {
+      throw new AppError('인증이 필요합니다.', 401);
+    }
+
+    // 업체별 필터링이 적용된 상품 조회
+    const baseQuery = `
       SELECT 
         p.id, p.name, p.description, p.unit, p.specification, p.price,
-        p.supplier, p.image_url, p.inventory_type, p.stock_quantity, p.is_in_stock,
+        p.supplier_id, p.image_url, p.inventory_type, p.stock_quantity, p.is_in_stock,
         p.min_order_quantity, p.created_at, p.updated_at,
-        c.id as category_id, c.name as category_name, c.description as category_description
+        c.id as category_id, c.name as category_name, c.description as category_description,
+        s.company_name as supplier_name
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
+      LEFT JOIN suppliers s ON p.supplier_id = s.id
       WHERE p.id = $1 AND p.is_active = true
     `;
 
-    const result = await pool.query(productQuery, [id]);
+    const { query: filteredQuery, params: queryParams } = await filterResourcesByPermission(
+      req.user.id,
+      'products',
+      baseQuery,
+      [id]
+    );
+
+    const result = await pool.query(filteredQuery, queryParams);
 
     if (result.rows.length === 0) {
       throw new AppError('상품을 찾을 수 없습니다.', 404);
@@ -167,7 +207,8 @@ export const getProduct = asyncHandler(
       unit: row.unit,
       specification: row.specification,
       price: parseFloat(row.price),
-      supplier: row.supplier,
+      supplierId: row.supplier_id,
+      supplier: row.supplier_name,
       imageUrl: row.image_url,
       inventoryType: row.inventory_type,
       stockQuantity: row.stock_quantity,
@@ -189,7 +230,7 @@ export const getProduct = asyncHandler(
   }
 );
 
-// 상품 생성 (관리자 전용)
+// 상품 생성 (업체 관리자/직원 전용)
 export const createProduct = asyncHandler(
   async (req: AuthRequest, res: Response, next: NextFunction) => {
     const {
@@ -199,7 +240,6 @@ export const createProduct = asyncHandler(
       unit,
       specification,
       price,
-      supplier,
       inventoryType = 'simple',
       stockQuantity = 0,
       isInStock = true,
@@ -207,6 +247,15 @@ export const createProduct = asyncHandler(
     } = req.body;
 
     const pool = getPool();
+
+    if (!req.user) {
+      throw new AppError('인증이 필요합니다.', 401);
+    }
+
+    // 권한 검사: supplier나 staff만 상품 생성 가능
+    if (!req.user.supplierId || !['supplier', 'staff'].includes(req.user.role)) {
+      throw new AppError('상품 생성 권한이 없습니다.', 403);
+    }
 
     // 카테고리 존재 확인
     if (categoryId) {
@@ -223,12 +272,12 @@ export const createProduct = asyncHandler(
     // 상품 생성
     const createQuery = `
       INSERT INTO products (
-        name, category_id, description, unit, specification, price, supplier,
+        name, category_id, description, unit, specification, price, supplier_id,
         inventory_type, stock_quantity, is_in_stock, min_order_quantity
       )
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-      RETURNING id, name, category_id, description, unit, specification, price,
-                supplier, inventory_type, stock_quantity, is_in_stock, min_order_quantity,
+      RETURNING id, name, category_id, description, unit, specification, price, supplier_id,
+                inventory_type, stock_quantity, is_in_stock, min_order_quantity,
                 created_at, updated_at
     `;
 
@@ -239,7 +288,7 @@ export const createProduct = asyncHandler(
       unit,
       specification || null,
       price,
-      supplier || null,
+      req.user.supplierId, // 사용자의 업체 ID 사용
       inventoryType,
       stockQuantity,
       isInStock,
@@ -256,7 +305,7 @@ export const createProduct = asyncHandler(
       unit: newProduct.unit,
       specification: newProduct.specification,
       price: parseFloat(newProduct.price),
-      supplier: newProduct.supplier,
+      supplierId: newProduct.supplier_id,
       inventoryType: newProduct.inventory_type,
       stockQuantity: newProduct.stock_quantity,
       isInStock: newProduct.is_in_stock,

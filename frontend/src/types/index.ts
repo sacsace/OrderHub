@@ -1,24 +1,47 @@
+import { UserRole, ApprovalStatus, OrderStatus, PaymentTerm, PaymentMethod, InventoryType, NotificationType } from '../constants/roles';
+
 // 사용자 관련 타입
 export interface User {
   id: string;
   username: string;
   email: string;
   name: string;
-  role: 'customer' | 'staff' | 'admin';
+  role: UserRole;
+  supplierId?: string;
   customerId?: string;
+  approvalStatus: ApprovalStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// 유통업체 관련 타입
+export interface Supplier {
+  id: string;
+  companyName: string;
+  businessNumber?: string;
+  contactPerson: string;
+  email: string;
+  phone?: string;
+  address?: string;
+  website?: string;
+  description?: string;
+  isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface Customer {
   id: string;
+  supplierId: string;
+  supplier?: Supplier;
   companyName: string;
-  businessNumber: string;
+  businessNumber?: string;
   contactPerson: string;
   email: string;
-  phone: string;
-  address: string;
-  paymentTerm: string;
+  phone?: string;
+  address?: string;
+  paymentTerm: PaymentTerm;
+  creditLimit: number;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -27,6 +50,8 @@ export interface Customer {
 // 상품 관련 타입
 export interface Product {
   id: string;
+  supplierId: string;
+  supplier?: Supplier;
   name: string;
   categoryId: string;
   category?: Category;
@@ -34,14 +59,15 @@ export interface Product {
   unit: string;
   specification: string;
   price: number;
-  supplier: string;
+  costPrice?: number;
   imageUrl?: string;
   isActive: boolean;
   // 재고 관리
-  inventoryType: 'simple' | 'detailed'; // "재고 있음" vs "남은수량"
+  inventoryType: InventoryType; // "재고 있음" vs "남은수량"
   stockQuantity?: number;
   isInStock: boolean;
   minOrderQuantity: number;
+  maxOrderQuantity?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -99,7 +125,7 @@ export interface Order {
   shippingAddress: string;
   requestedDeliveryDate?: string;
   notes?: string;
-  paymentMethod: string;
+  paymentMethod: PaymentMethod;
   // 처리 정보
   processedAt?: string;
   processedBy?: string;
@@ -109,15 +135,6 @@ export interface Order {
   createdAt: string;
   updatedAt: string;
 }
-
-export type OrderStatus = 
-  | 'pending'      // 주문 접수
-  | 'confirmed'    // 주문 확인
-  | 'processing'   // 처리 중
-  | 'picking'      // 피킹 중
-  | 'shipped'      // 배송 중
-  | 'delivered'    // 배송 완료
-  | 'cancelled';   // 취소됨
 
 // API 응답 타입
 export interface ApiResponse<T> {
@@ -175,19 +192,55 @@ export interface OrderForm {
 }
 
 // 재고 관련 타입
+export type InventoryLogType = 'add' | 'subtract' | 'set' | 'order';
+
 export interface InventoryUpdate {
   productId: string;
   quantity: number;
-  type: 'add' | 'subtract' | 'set';
+  type: InventoryLogType;
   reason?: string;
 }
 
 // 알림 관련 타입
 export interface Notification {
   id: string;
-  type: 'order_received' | 'order_shipped' | 'order_delivered' | 'stock_low';
+  type: NotificationType;
   title: string;
   message: string;
   isRead: boolean;
   createdAt: string;
 }
+
+// 권한 관련 타입
+export interface Permission {
+  id: string;
+  name: string;
+  resource: string;
+  action: 'create' | 'read' | 'update' | 'delete' | 'admin';
+  description?: string;
+  createdAt: string;
+}
+
+export interface RolePermission {
+  id: string;
+  role: UserRole;
+  permissionId: string;
+  permission?: Permission;
+  createdAt: string;
+}
+
+export interface UserPermission {
+  id: string;
+  userId: string;
+  permissionId: string;
+  permission?: Permission;
+  grantedBy?: string;
+  grantedAt: string;
+}
+
+// 권한 체크 타입
+export type PermissionAction = 'create' | 'read' | 'update' | 'delete' | 'admin';
+export type PermissionResource = 
+  | 'system' | 'supplier' | 'user' | 'customer' 
+  | 'product' | 'category' | 'order' | 'cart' 
+  | 'inventory' | 'dashboard' | 'profile';
