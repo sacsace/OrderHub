@@ -1,0 +1,13 @@
+[build]
+builder = "nixpacks"
+nixpacksConfigPath = "backend"
+
+[deploy]
+startCommand = "cd backend && npm run build && npm start"
+healthcheckPath = "/api/health"
+healthcheckTimeout = 300
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 3
+
+[env]
+NODE_ENV = "production"
